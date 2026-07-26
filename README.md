@@ -1,262 +1,144 @@
-# RAG (Retrieval-Augmented Generation) — Complete Guide
+# Stripe API Assistant
 
-Ye README RAG ko samajhne aur usse website/app mein implement karne ke liye ek complete reference hai. Isme concept, architecture, tools, aur best practices sab cover hain.
+A retrieval-augmented (RAG) chatbot that answers developer questions about the Stripe API, grounded strictly in Stripe's official [OpenAPI spec](https://github.com/stripe/openapi). Every answer cites the exact endpoint or object it came from — and it declines rather than guessing when the retrieved context doesn't cover the question.
 
----
+Built as a learning project to go end-to-end on RAG: fetching real API documentation, chunking it sensibly, embedding it, storing it in a vector database, and wiring retrieval + generation into a product-quality UI — on a completely free stack.
 
-## 1. RAG Hai Kya?
+## Why this exists
 
-**RAG (Retrieval-Augmented Generation)** ek technique hai jisme LLM (jaise GPT, Claude, Gemini) ko answer generate karne se pehle, **relevant information kisi external knowledge source se retrieve (search) karke** uska context de diya jata hai.
+Most "chat with a PDF" RAG demos use a toy dataset. This one is grounded in a real, actively-used API specification (Stripe's), scoped deliberately to a subset (Payments, Customers, Subscriptions — not all 400+ endpoints) so the index stays small, accurate, and fast to iterate on.
 
-Simple words mein:
-> LLM ke paas jo bhi "training data" hai, wo fixed hai (ek cutoff date tak). RAG LLM ko **real-time / private / custom data** ke saath jodta hai, taaki wo us data ke basis par accurate answer de sake — bina model ko dobara train kiye.
+## Live demo
 
-### Formula samjho:
-```
-RAG = Retrieval (Search)  +  Augmentation (Context add karna)  +  Generation (LLM se answer)
-```
+- Frontend: _add your Vercel URL here after deploying_
+- Backend: _add your Render URL here after deploying_
 
-### Example
-Socho tumhara ek company hai jiske paas 10,000 internal documents hain (HR policy, product docs, support tickets). Agar tum directly ChatGPT se poochoge "hamari refund policy kya hai?", to wo nahi jaanta — kyunki uska training data mein tumhari company ka data nahi hai.
+## Architecture
 
-RAG ke saath kya hota hai:
-1. User sawaal poochta hai: "Refund policy kya hai?"
-2. System pehle tumhare documents mein se **relevant chunks search** karta hai (jaise "refund_policy.pdf" ka wo section jisme refund likha hai)
-3. Wo relevant text LLM ko **prompt ke saath context** mein bhej diya jata hai
-4. LLM us context ko padhkar accurate, grounded answer deta hai
+### Setup pipeline (run once, to build the index)
 
----
-
-## 2. RAG Kyun Use Karte Hain?
-
-| Problem (bina RAG ke) | RAG se Solution |
-|---|---|
-| LLM ko sirf training tak ka data pata hai (outdated) | Real-time/latest data retrieve karke fresh answer milta hai |
-| LLM ko tumhari private/company data ka pata nahi | Tumhare khud ke documents/database se answer milta hai |
-| Model ko retrain karna bohot mehenga aur slow hai | Sirf knowledge base update karo, model wahi rehta hai |
-| LLM **hallucinate** karta hai (galat cheezein confidently bol deta hai) | Real source se grounded hone ki wajah se hallucination kam hota hai |
-| Answers ka source trace nahi ho sakta | RAG mein tum bata sakte ho "ye answer is document se aaya" (citations) |
-
-### Real-world use cases
-- **Customer support chatbot** — company ke docs/FAQ se answer de
-- **Internal knowledge assistant** — employees apne company wiki se sawaal poochein
-- **Legal/medical Q&A tools** — specific documents/case files se grounded jawab
-- **Code assistant** — apne codebase ke context se suggestions de (jaise Claude Code khud RAG-like retrieval use karta hai codebase samajhne ke liye)
-- **E-commerce search** — product catalog se natural language mein search
-
----
-
-## 3. RAG Ka Architecture (Kaise Kaam Karta Hai)
-
-```
-                    ┌─────────────────────┐
-                    │   Raw Documents      │
-                    │ (PDF, DOCX, HTML,    │
-                    │  Markdown, DB rows)   │
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │   1. Chunking         │  → bade documents ko
-                    │  (text split karna)   │    chhote pieces mein todna
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │   2. Embedding         │  → har chunk ko
-                    │  (text → vectors)      │    numeric vector banana
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │  3. Vector Database    │  → vectors ko store
-                    │ (Pinecone, Chroma,     │    karna & index karna
-                    │  Weaviate, pgvector)   │
-                    └──────────┬───────────┘
-                               │
-        ┌──────────────────────┴───────────────────────┐
-        │              USER QUERY AATA HAI               │
-        └──────────────────────┬───────────────────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │  4. Query Embedding    │  → user ka sawaal
-                    │                        │    bhi vector banta hai
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │  5. Similarity Search  │  → sabse relevant
-                    │  (Retrieval)           │    chunks dhoondhta hai
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │  6. Prompt Construction│  → query + retrieved
-                    │  (Augmentation)        │    context ko combine
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │  7. LLM Generation     │  → final answer
-                    │  (GPT/Claude/Gemini)   │    generate hota hai
-                    └──────────┬───────────┘
-                               │
-                    ┌──────────▼───────────┐
-                    │      Response          │
-                    │   (with citations)     │
-                    └───────────────────────┘
+```mermaid
+flowchart LR
+    A[fetch_stripe_spec.py] -->|downloads| B[(data/raw/spec3.json)]
+    B --> C[build_chunks.py]
+    C -->|227 chunks| D[(data/processed/*.jsonl)]
+    D --> E[build_index.py]
+    E -->|embed calls| F[GitHub Models Embeddings API]
+    F -->|1536-dim vectors| E
+    E -->|persists| G[(chroma_db/)]
 ```
 
----
+### Live request flow
 
-## 4. Core Components Explained
+```mermaid
+sequenceDiagram
+    participant U as Browser
+    participant FE as Next.js /api/chat
+    participant BE as FastAPI main.py
+    participant IDX as index_store.py
+    participant DB as chroma_db (Chroma)
+    participant LLM as GitHub Models
 
-### a) Chunking (Text Splitting)
-Documents itne bade hote hain ki poora ek document LLM ko nahi diya ja sakta (token limits). Isliye document ko chhote **chunks** mein todte hain.
+    U->>FE: "how do I create a payment intent?"
+    FE->>BE: POST /api/chat
+    BE->>IDX: query_engine.query(question)
+    IDX->>DB: embed + similarity search (top 5)
+    DB-->>IDX: relevant chunks + scores
+    IDX->>LLM: prompt(chunks + question)
+    LLM-->>IDX: generated answer
+    IDX-->>BE: answer + sources
+    BE-->>FE: JSON response
+    FE-->>U: rendered answer + citations
+```
 
-- **Fixed-size chunking** — har chunk fix characters/tokens ka (e.g., 500 tokens)
-- **Recursive chunking** — paragraphs/sentences ke natural boundaries pe todna (best practice)
-- **Semantic chunking** — meaning ke basis pe split karna (advanced)
-- **Overlap** — chunks ke beech thoda overlap rakhna (e.g., 50-100 tokens) taaki context na toote
+## Tech stack
 
-### b) Embeddings
-Text ko ek **numeric vector** (array of numbers) mein convert karna, jisse "similar meaning" wale texts vector space mein close hote hain.
-
-Popular embedding models:
-- `text-embedding-3-small/large` (OpenAI)
-- `voyage-3` (Voyage AI — Anthropic recommend karta hai)
-- `all-MiniLM-L6-v2` (open-source, HuggingFace)
-- `Cohere embed-v3`
-
-### c) Vector Database
-Embeddings store karne aur fast similarity search karne ke liye special database.
-
-| Vector DB | Type | Best For |
+| Layer | Choice | Why |
 |---|---|---|
-| **Pinecone** | Managed cloud | Production, scalable |
-| **Chroma** | Open-source, local | Prototyping, small projects |
-| **Weaviate** | Open-source/cloud | Hybrid search |
-| **Qdrant** | Open-source/cloud | High performance |
-| **pgvector** | Postgres extension | Agar already Postgres use kar rahe ho |
-| **FAISS** | Library (Facebook) | Local, no server needed |
+| RAG framework | [LlamaIndex](https://www.llamaindex.ai/) | Purpose-built for retrieval + query engines |
+| Vector store | [ChromaDB](https://www.trychroma.com/) (local, persisted) | ~275 vectors is tiny — no hosted vector DB needed |
+| LLM + embeddings | [GitHub Models](https://github.com/marketplace/models) (free tier) | OpenAI-compatible endpoint, zero cost, no paid API keys |
+| Backend | FastAPI (Python) | Simple, typed, async-ready |
+| Frontend | Next.js 16 (App Router) + TypeScript | |
+| UI | [HeroUI v3](https://heroui.com/) + Tailwind CSS v4 + Framer Motion | |
 
-### d) Retrieval (Search)
-Query ka vector banake, vector DB mein **similarity search** (cosine similarity / dot product) karke top-k (e.g., top 5) most relevant chunks nikalna.
-
-- **Dense retrieval** — embeddings-based (semantic meaning)
-- **Sparse retrieval** — keyword-based (BM25, TF-IDF)
-- **Hybrid retrieval** — dono ka combination (best results)
-- **Re-ranking** — retrieve karne ke baad ek aur model se results ko re-order karna (accuracy badhane ke liye)
-
-### e) Augmentation (Prompt Construction)
-Retrieved chunks ko system prompt/context mein daal ke LLM ko dena:
+## Project structure
 
 ```
-System: Tum ek helpful assistant ho. Neeche diye context ke basis par answer do.
-Agar context mein answer nahi hai, to "mujhe nahi pata" bolo.
-
-Context:
-[chunk 1: refund policy text...]
-[chunk 2: related policy text...]
-
-User Question: Refund policy kya hai?
+.
+├── backend/
+│   ├── app/                 # live FastAPI server
+│   │   ├── main.py            # API routes (/api/health, /api/chat)
+│   │   ├── config.py          # loads .env
+│   │   ├── models/schemas.py  # request/response types
+│   │   └── rag/                # embeddings, LLM, prompts, query engine
+│   ├── scripts/              # one-time setup pipeline (see diagram above)
+│   ├── data/                 # raw + processed spec data
+│   └── chroma_db/            # persisted vector index (committed — it's ~4MB)
+└── frontend/
+    ├── app/
+    │   ├── page.tsx            # landing page
+    │   ├── chat/page.tsx        # the assistant UI
+    │   └── api/chat/route.ts    # proxies to the Python backend
+    ├── components/chat/         # chat UI components
+    └── lib/                     # types, API client, resource list
 ```
 
-### f) Generation
-LLM (GPT-4, Claude, Gemini, Llama) context ko padhkar final natural language answer generate karta hai.
+## Running locally
 
----
+### Backend
 
-## 5. Website Par RAG Implement Karne Ka Tech Stack
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+pip install -r requirements.txt
 
-### Backend Options
-1. **Python** — `LangChain` ya `LlamaIndex` (RAG ke liye sabse popular frameworks)
-2. **Node.js/TypeScript** — `LangChain.js`, `Vercel AI SDK`
-3. **Direct API approach** — bina framework ke, khud embeddings + vector search + LLM call likhna (zyada control milta hai)
+cp .env.example .env
+# Edit .env — set GITHUB_TOKEN (a fine-grained PAT with "Models: Read-only" permission,
+# minted at https://github.com/settings/personal-access-tokens/new)
 
-### Suggested Simple Flow (Next.js website ke liye)
+# One-time setup pipeline (only needed if chroma_db/ isn't already built):
+python scripts/fetch_stripe_spec.py
+python scripts/build_chunks.py
+python scripts/smoke_test_github_models.py   # verify auth before indexing
+python scripts/build_index.py
+
+uvicorn app.main:app --reload --port 8000
 ```
-1. Documents upload → backend API route
-2. Chunk + Embed → OpenAI/Voyage embeddings API
-3. Store → Pinecone/Chroma/pgvector
-4. Chat UI → user query bhejta hai
-5. API route → query embed → vector search → top chunks
-6. Chunks + query → Claude/GPT API call
-7. Streamed response → frontend par dikhta hai
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+cp .env.example .env.local       # PYTHON_BACKEND_URL=http://localhost:8000
+npm run dev
 ```
 
-### Useful Libraries
-- `langchain` / `llamaindex` — orchestration frameworks
-- `@anthropic-ai/sdk` / `openai` — LLM API calls
-- `tiktoken` — token counting
-- `unstructured` / `pdf-parse` — document parsing (PDF, DOCX se text nikalna)
+Visit `http://localhost:3000`.
 
----
+## Deployment
 
-## 6. Best Practices
+### Backend → Render
 
-### Chunking
-- Chunk size 300–800 tokens ke beech rakho (bohot chhota = context loss, bohot bada = noise)
-- Hamesha thoda overlap rakho (10-20%)
-- Document structure respect karo — headings, paragraphs ko todo mat beech mein
+This repo includes `backend/render.yaml`. In the [Render dashboard](https://dashboard.render.com/): **New → Blueprint**, point it at this repo, and it will pick up the config automatically. You'll be prompted to set `GITHUB_TOKEN` manually (it's marked `sync: false` in the blueprint so it's never committed).
 
-### Retrieval Quality
-- **Top-k tuning** — start with k=3-5, phir experiment karo
-- **Hybrid search use karo** — sirf semantic search kaafi nahi hota, keyword match bhi zaroori hai (jaise exact product codes, IDs)
-- **Re-ranking add karo** — Cohere Rerank ya cross-encoder models se results ko improve karo
-- **Metadata filtering** — documents ke saath metadata (date, category, source) store karo taaki filtered search ho sake
+Render's free tier cold-starts after inactivity (~30-60s for the first request) — this is expected, not a bug.
 
-### Prompt Engineering
-- LLM ko explicitly bolo ki sirf diye gaye context se answer de
-- "Agar context mein jawaab nahi hai to mana kar do" — isse hallucination kam hota hai
-- Citations/sources include karne ko bolo (trust badhta hai)
+### Frontend → Vercel
 
-### Evaluation
-- **Faithfulness** — kya answer sach mein retrieved context se match karta hai?
-- **Relevance** — kya retrieved chunks actually query se relevant hain?
-- **Answer correctness** — ground truth se compare karo
-- Tools: `RAGAS`, `TruLens`, `LangSmith` — RAG pipelines evaluate karne ke liye
+Import this repo in Vercel, set the project's **Root Directory** to `frontend`, and set the environment variable `PYTHON_BACKEND_URL` to your deployed Render URL. Vercel auto-deploys on every push to `main` — no extra config needed beyond that.
 
-### Performance & Cost
-- Embeddings ko **cache** karo — same document baar baar embed mat karo
-- **Batch processing** use karo jab bulk documents embed kar rahe ho
-- Vector DB ka **indexing strategy** sahi choose karo (HNSW common hai)
-- Chhote/cheap models use karo jahan possible ho (retrieval ke liye chhota embedding model, sirf final generation ke liye bada LLM)
+After both are live, update `backend`'s `ALLOWED_ORIGINS` env var on Render to include your Vercel domain (CORS).
 
-### Security & Privacy
-- Agar sensitive data hai (company internal docs), to **access control** lagao — har user sirf apne authorized documents retrieve kar sake
-- Vector DB mein bhi sensitive data encrypted rakho
-- User input ko sanitize karo (prompt injection se bachne ke liye)
+## Limitations (deliberately, not by accident)
 
-### Common Mistakes (Inse Bacho)
-- Chunking ignore karke poora document ek saath embed karna
-- Top-k bohot zyada rakhna (noise/irrelevant context LLM ko confuse karta hai)
-- Evaluation na karna — sirf "lag raha hai kaam kar raha hai" pe rely karna
-- Metadata na store karna — baad mein filtering/debugging mushkil ho jata hai
-- Static embeddings — knowledge base update hone par re-embed na karna
+- **Scoped, not complete** — indexes Payments, Customers, and Subscriptions only, not Stripe's full API surface. A smaller, correct index beats a sprawling, unreliable one.
+- **Free-tier rate limits** — GitHub Models caps around 150 requests/day on the models used here. Fine for a demo, not for production traffic.
+- **No streaming yet** — v1 responses are synchronous, not token-streamed.
+- **Multi-entity comparisons can under-retrieve** — a question like "Charge vs PaymentIntent, what's the difference?" needs both concepts retrieved simultaneously; top-k similarity search sometimes favors one. The assistant is built to say so rather than fabricate an answer — see it happen live in the app.
 
----
+## License / disclaimer
 
-## 7. Learning Path (Agar Deep Seekhna Hai)
-
-1. **Basics samjho** — Embeddings kya hote hain, vector similarity kaise kaam karti hai
-2. **Simple RAG banao** — Chroma (local) + OpenAI embeddings + GPT se ek chhota Q&A bot
-3. **LangChain/LlamaIndex tutorial** karo — inke docs bohot achhe hain
-4. **Advanced concepts** — Hybrid search, re-ranking, query rewriting, multi-hop retrieval
-5. **Production concerns** — Evaluation, monitoring, cost optimization, scaling
-
-### Useful Resources
-- LangChain docs: https://python.langchain.com/docs/tutorials/rag/
-- LlamaIndex docs: https://docs.llamaindex.ai/
-- Pinecone RAG guide: https://www.pinecone.io/learn/retrieval-augmented-generation/
-- Anthropic's guide on contextual retrieval: https://www.anthropic.com/news/contextual-retrieval
-
----
-
-## 8. Quick Glossary
-
-| Term | Matlab |
-|---|---|
-| **Chunk** | Document ka chhota piece jo embed hota hai |
-| **Embedding** | Text ka numeric vector representation |
-| **Vector DB** | Embeddings store/search karne wala database |
-| **Similarity Search** | Query ke closest vectors dhoondhna |
-| **Top-k** | Kitne top results retrieve karne hain |
-| **Re-ranking** | Retrieved results ko dobara score karke order improve karna |
-| **Hallucination** | LLM ka galat/fake information confidently bolna |
-| **Context Window** | LLM ko ek baar mein kitna text diya ja sakta hai |
-| **Grounding** | Answer ko real source data se justify karna |
+Not affiliated with or endorsed by Stripe. Built against Stripe's publicly available, open-source OpenAPI specification for educational purposes.
