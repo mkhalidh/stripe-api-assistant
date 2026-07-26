@@ -10,8 +10,10 @@ Most "chat with a PDF" RAG demos use a toy dataset. This one is grounded in a re
 
 ## Live demo
 
-- Frontend: _add your Vercel URL here after deploying_
-- Backend: _add your Render URL here after deploying_
+- Frontend: [frontend-seven-topaz-una4i9p0hf.vercel.app](https://frontend-seven-topaz-una4i9p0hf.vercel.app)
+- Backend: [stripe-api-assistant-backend.onrender.com](https://stripe-api-assistant-backend.onrender.com)
+
+The Render free tier cold-starts after inactivity, so the first request (or first message in the assistant) may take 30-60 seconds.
 
 ## Architecture
 
@@ -122,7 +124,7 @@ Visit `http://localhost:3000`.
 
 ### Backend → Render
 
-This repo includes `backend/render.yaml`. In the [Render dashboard](https://dashboard.render.com/): **New → Blueprint**, point it at this repo, and it will pick up the config automatically. You'll be prompted to set `GITHUB_TOKEN` manually (it's marked `sync: false` in the blueprint so it's never committed).
+This repo includes `render.yaml` at the repo root (Render's Blueprint spec looks there by default). In the [Render dashboard](https://dashboard.render.com/): **New → Blueprint**, point it at this repo. You'll be prompted to set `GITHUB_TOKEN` manually (it's marked `sync: false` in the blueprint so it's never committed) — everything else is picked up automatically.
 
 Render's free tier cold-starts after inactivity (~30-60s for the first request) — this is expected, not a bug.
 
@@ -130,7 +132,9 @@ Render's free tier cold-starts after inactivity (~30-60s for the first request) 
 
 Import this repo in Vercel, set the project's **Root Directory** to `frontend`, and set the environment variable `PYTHON_BACKEND_URL` to your deployed Render URL. Vercel auto-deploys on every push to `main` — no extra config needed beyond that.
 
-After both are live, update `backend`'s `ALLOWED_ORIGINS` env var on Render to include your Vercel domain (CORS).
+After both are live, update `backend`'s `ALLOWED_ORIGINS` env var on Render to include your Vercel domain (CORS) — the frontend's `/api/chat` route proxies server-side, so this isn't strictly required for the app to work, but it's good practice to lock down direct browser access to the backend.
+
+Both this deployment (frontend at `frontend-seven-topaz-una4i9p0hf.vercel.app`, backend at `stripe-api-assistant-backend.onrender.com`) are wired to auto-deploy on every push to `main`.
 
 ## Limitations (deliberately, not by accident)
 
