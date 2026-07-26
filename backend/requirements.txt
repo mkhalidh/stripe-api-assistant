@@ -4,3 +4,8 @@ pydantic-settings
 python-dotenv
 requests
 openai
+llama-index-core
+llama-index-llms-openai-like
+llama-index-embeddings-openai-like
+llama-index-vector-stores-chroma
+chromadb
