@@ -1,0 +1,22 @@
+# Secrets
+**/.env
+**/.env.local
+/github
+
+# Python
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+*.pyc
+
+# Raw data (large, regenerable)
+backend/data/raw/
+
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# OS
+.DS_Store
+Thumbs.db
