@@ -22,4 +22,11 @@ export interface ChatMessage {
   role: ChatRole;
   content: string;
   sources?: SourceCitation[];
+  elapsedMs?: number;
+}
+
+export interface IndexedResource {
+  label: string;
+  pathPrefix: string;
+  starterQuestion: string;
 }

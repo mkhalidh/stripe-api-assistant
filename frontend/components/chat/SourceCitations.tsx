@@ -1,18 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import type { SourceCitation } from "@/lib/types";
+
+const METHOD_COLOR: Record<string, string> = {
+  GET: "text-blurple",
+  POST: "text-verified",
+  DELETE: "text-rose-600",
+  PATCH: "text-amber-600",
+  PUT: "text-amber-600",
+};
 
 function label(source: SourceCitation): string {
   if (source.type === "endpoint" && source.method && source.path) {
     return `${source.method} ${source.path}`;
   }
   if (source.type === "schema" && source.schema_name) {
-    return `Object: ${source.schema_name}`;
+    return `object · ${source.schema_name}`;
   }
-  return source.path ?? source.schema_name ?? "Source";
+  return source.path ?? source.schema_name ?? "source";
 }
 
 export function SourceCitations({ sources }: { sources: SourceCitation[] }) {
@@ -21,33 +29,37 @@ export function SourceCitations({ sources }: { sources: SourceCitation[] }) {
   if (sources.length === 0) return null;
 
   return (
-    <ul className="mt-3 flex flex-col gap-1.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-      {sources.map((source, i) => {
-        const id = `${source.type}-${i}`;
-        const isOpen = openId === id;
-        return (
-          <li key={id}>
-            <button
-              type="button"
-              onClick={() => setOpenId(isOpen ? null : id)}
-              className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              aria-expanded={isOpen}
-            >
-              <ChevronDown
-                size={13}
-                className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
-              />
-              <span className="truncate font-mono">{label(source)}</span>
-              {source.summary && <span className="truncate text-zinc-400 dark:text-zinc-500"> — {source.summary}</span>}
-            </button>
-            {isOpen && (
-              <pre className="ml-5 mt-1 whitespace-pre-wrap rounded-md bg-zinc-100 p-2 text-xs text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-                {source.snippet}
-              </pre>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="mt-3 border-t border-line pt-3">
+      <span className="font-mono text-[10px] uppercase tracking-wider text-ink/35">Sources</span>
+      <ul className="mt-1.5 flex flex-col">
+        {sources.map((source, i) => {
+          const id = `${source.type}-${i}`;
+          const isOpen = openId === id;
+          const methodColor = source.method ? METHOD_COLOR[source.method] ?? "text-ink/60" : "text-ink/60";
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                onClick={() => setOpenId(isOpen ? null : id)}
+                className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-ink/60 hover:bg-blurple-soft"
+                aria-expanded={isOpen}
+              >
+                <ChevronRight
+                  size={12}
+                  className={`shrink-0 text-ink/30 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                />
+                <span className={`truncate font-mono ${methodColor}`}>{label(source)}</span>
+                {source.summary && <span className="truncate text-ink/40"> — {source.summary}</span>}
+              </button>
+              {isOpen && (
+                <pre className="ml-5 mt-1 mb-1 whitespace-pre-wrap rounded-md bg-blurple-soft p-2 font-mono text-[11px] leading-relaxed text-ink/70">
+                  {source.snippet}
+                </pre>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

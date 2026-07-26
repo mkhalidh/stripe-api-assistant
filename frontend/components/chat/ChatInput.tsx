@@ -1,47 +1,54 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { forwardRef, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp } from "lucide-react";
 
-export function ChatInput({
-  onSubmit,
-  disabled,
-}: {
-  onSubmit: (question: string) => void;
+interface ChatInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
   disabled: boolean;
-}) {
-  const [value, setValue] = useState("");
+}
 
+export const ChatInput = forwardRef<HTMLTextAreaElement, ChatInputProps>(function ChatInput(
+  { value, onChange, onSubmit, disabled },
+  ref,
+) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!value.trim() || disabled) return;
-    onSubmit(value);
-    setValue("");
+    onSubmit();
+  }
+
+  function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(e);
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
-      <textarea
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            handleSubmit(e);
-          }
-        }}
-        rows={1}
-        placeholder="Ask about the Stripe API, e.g. how do I create a payment intent?"
-        className="max-h-40 flex-1 resize-none rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-      />
+    <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-line bg-paper p-3">
+      <div className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-paper px-3 py-2 focus-within:border-blurple">
+        <span className="shrink-0 select-none font-mono text-xs font-medium text-blurple">ASK</span>
+        <textarea
+          ref={ref}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={1}
+          placeholder="how do I create a payment intent?"
+          className="max-h-40 flex-1 resize-none bg-transparent text-sm text-ink outline-none placeholder:text-ink/35"
+        />
+      </div>
       <button
         type="submit"
         disabled={disabled || !value.trim()}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-50 disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-900"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blurple text-white transition-opacity disabled:opacity-30"
         aria-label="Send question"
       >
         <ArrowUp size={16} />
       </button>
     </form>
   );
-}
+});

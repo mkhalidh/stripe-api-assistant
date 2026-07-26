@@ -26,11 +26,14 @@ export function useChat() {
     setStatus("loading");
     setMessages((prev) => [...prev, { id: makeId(), role: "user", content: trimmed }]);
 
+    const startedAt = performance.now();
+
     try {
       const response = await askQuestion(trimmed);
+      const elapsedMs = Math.round(performance.now() - startedAt);
       setMessages((prev) => [
         ...prev,
-        { id: makeId(), role: "assistant", content: response.answer, sources: response.sources },
+        { id: makeId(), role: "assistant", content: response.answer, sources: response.sources, elapsedMs },
       ]);
       setStatus("idle");
     } catch (err) {
