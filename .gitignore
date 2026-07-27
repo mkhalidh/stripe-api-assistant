@@ -1,5 +1,4 @@
 # Secrets
-**/.env
 **/.env.local
 /github
 
@@ -23,3 +22,7 @@ Thumbs.db
 
 # Playwright MCP test artifacts
 .playwright-mcp/
+
+.vercel
+config.bat
+node_modules

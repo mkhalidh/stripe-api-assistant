@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run lint)",
+      "Bash(npm run dev)",
+      "Bash(npm run build)",
+      "Bash(npm view *)",
+      "Bash(npm test)",
+      "Bash(claude mcp list)",
+      "Bash(tasklist *)",
+      "Bash(where *)",
+      "Bash(git check-ignore *)",
+      "Bash(git --version)",
+      "Bash(claude mcp get *)",
+      "Bash(npm --version)",
+      "Bash(docker --version)"
+    ]
+  }
+}
